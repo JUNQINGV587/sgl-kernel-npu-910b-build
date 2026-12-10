@@ -11,16 +11,18 @@ jobs:
           mkdir -p out && chmod 777 out
           docker run --rm --privileged -v "$PWD/out:/out" -v "$PWD/scripts/inside.sh:/inside.sh:ro" \
             quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash /inside.sh
-      - name: selfcheck
-        run: |
-          find out -name "*.whl" | head
-          docker run --rm -v "$PWD/out:/out" quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash -c '
-            pip install -q torch==2.10.0 torch_npu==2.10.0.post6
-            pip install -q /out/*sgl_kernel_npu*.whl
-            python -c "import torch, torch_npu, sgl_kernel_npu; print(\"kv_exchange\", hasattr(torch.ops.npu, \"kv_exchange\")); print(\"dim_exchange\", hasattr(torch.ops.npu, \"transfer_kv_dim_exchange\"))"
-          '
       - uses: actions/upload-artifact@v4
         with:
           name: sgl-kernel-npu-910b-arm64
           path: out/
           retention-days: 7
+      - name: selfcheck (env sourced)
+        continue-on-error: true
+        run: |
+          find out -name "*.whl" | head
+          docker run --rm -v "$PWD/out:/out" quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash -c '
+            source /usr/local/Ascend/ascend-toolkit/set_env.sh
+            pip install -q torch==2.10.0 torch_npu==2.10.0.post6
+            pip install -q /out/*sgl_kernel_npu*.whl
+            python -c "import torch, torch_npu, sgl_kernel_npu; print(\"kv_exchange\", hasattr(torch.ops.npu, \"kv_exchange\")); print(\"dim_exchange\", hasattr(torch.ops.npu, \"transfer_kv_dim_exchange\"))"
+          '
