@@ -1,0 +1,8 @@
+Metadata-Version: 2.1
+Name: sgl-kernel-npu
+Version: 2026.11.0.post4
+Summary: python api for sgl_kernel_npu
+Home-page: https://github.com/sgl-project/sgl-kernel-npu/
+License: BSD 3 License
+Requires-Python: >=3.7
+
