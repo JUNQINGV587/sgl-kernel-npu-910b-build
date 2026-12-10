@@ -5,33 +5,19 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 330
     steps:
-      - name: build in CANN devel (arm64 native)
+      - uses: actions/checkout@v4
+      - name: build inside CANN devel image
         run: |
           mkdir -p out && chmod 777 out
-          docker run --rm --privileged -v "$PWD/out:/out" \
-            quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash -lc '
-            set -euo pipefail
-            cd /tmp
-            git clone --depth 1 --branch 2026.11.0.post8 https://github.com/sgl-project/sgl-kernel-npu.git src
-            cd src
-            (git submodule update --init --depth 1 || true)
-            SETENV=$(ls /usr/local/Ascend/*/set_env.sh /usr/local/Ascend/ascend-toolkit/set_env.sh 2>/dev/null | head -1)
-            echo "setenv=$SETENV"; [ -n "$SETENV" ] && source "$SETENV"
-            pip install -q torch==2.10.0 torch_npu==2.10.0.post6
-            pip install -q triton-ascend==3.2.0 || echo 'triton-ascend 3.2.0 not needed'
-            python -c "import torch,torch_npu;print(torch.__version__, torch_npu.__version__)"
-            ./build.sh -a kernels Ascend910B1 2>&1 | tail -40
-            find output -maxdepth 2 -type f | head -20
-            cp -r output/. /out/ || true
-            '
+          docker run --rm --privileged -v "$PWD/out:/out" -v "$PWD/scripts/inside.sh:/inside.sh:ro" \
+            quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash /inside.sh
       - name: selfcheck
         run: |
           find out -name "*.whl" | head
-          docker run --rm -v "$PWD/out:/out" quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash -lc '
+          docker run --rm -v "$PWD/out:/out" quay.io/ascend/cann:9.1.0-910b-ubuntu22.04-py3.12-devel bash -c '
             pip install -q torch==2.10.0 torch_npu==2.10.0.post6
-            pip install -q triton-ascend==3.2.0 || echo 'triton-ascend 3.2.0 not needed'
             pip install -q /out/*sgl_kernel_npu*.whl
-            python -c "import torch, torch_npu, sgl_kernel_npu; print(\"kv_exchange:\", hasattr(torch.ops.npu, \"kv_exchange\")); print(\"dim_exchange:\", hasattr(torch.ops.npu, \"transfer_kv_dim_exchange\"))"
+            python -c "import torch, torch_npu, sgl_kernel_npu; print(\"kv_exchange\", hasattr(torch.ops.npu, \"kv_exchange\")); print(\"dim_exchange\", hasattr(torch.ops.npu, \"transfer_kv_dim_exchange\"))"
           '
       - uses: actions/upload-artifact@v4
         with:
